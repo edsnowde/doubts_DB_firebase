@@ -1,0 +1,31 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return request.auth.token.admin == true;
+    }
+
+    // Rules for the `doubts` collection
+    match /doubts/{doubtId} {
+      // Allow reads to authenticated users
+      allow get, list: if isSignedIn();
+
+      // Allow creating a doubt only if the client is authenticated and
+      // the `user_uid` field matches the authenticated uid.
+      allow create: if isSignedIn() && request.resource.data.user_uid == request.auth.uid;
+
+      // Allow updates/deletes only by the original owner or an admin
+      allow update, delete: if isSignedIn() && (resource.data.user_uid == request.auth.uid || isAdmin());
+    }
+
+    // Deny all other access by default
+    match /{document=**} {
+      allow read: if false;
+      allow write: if false;
+    }
+  }
+}

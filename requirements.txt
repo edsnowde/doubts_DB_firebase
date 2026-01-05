@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+google-cloud-firestore
+firebase-admin
+pydantic
+python-dotenv
+httpx
+pytest

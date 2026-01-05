@@ -1,0 +1,53 @@
+I'll add a short TODO of the startup steps you'll run after reopening the terminal.
+
+Added 1 todo
+
+Pick one workflow — Emulator (local) or Cloud — then run the matching sequence below after you reopen the terminal.
+
+Emulator (local dev)
+- Start emulator (detached window on Windows):
+```powershell
+cd C:\Users\syedf\Desktop\GitHub\florix
+Start-Process -FilePath cmd.exe -ArgumentList '/c start "FirestoreEmulator" firebase emulators:start --only firestore' -WorkingDirectory 'C:\Users\syedf\Desktop\GitHub\florix'
+```
+- In this terminal (same shell for app): set env and start app:
+```powershell
+$env:FIRESTORE_EMULATOR_HOST="127.0.0.1:8080"
+$env:GOOGLE_CLOUD_PROJECT="florix-812d5"
+uvicorn app.main:app --reload
+```
+- Test POST:
+```bash
+curl -X POST "http://127.0.0.1:8000/doubts/" \
+  -H "Content-Type: application/json" \
+  -d '{"question_title":"Test: emulator POST","question_content":"Emulator write test","related_item_id":"emul_test","related_item_type":"test","is_urgent":false}'
+```
+- Verify data: open Emulator UI http://127.0.0.1:4000/firestore or run:
+```powershell
+curl "http://127.0.0.1:8080/v1/projects/florix-812d5/databases/(default)/documents/doubts"
+```
+
+Cloud (writes to production project)
+- Ensure emulator is stopped and env not set:
+```powershell
+# Stop emulator window manually if open
+Remove-Item Env:\FIRESTORE_EMULATOR_HOST -ErrorAction SilentlyContinue
+```
+- Set credentials and start backend (same shell):
+```powershell
+$env:GOOGLE_APPLICATION_CREDENTIALS="C:\Users\syedf\Desktop\GitHub\florix\service-account.json"
+$env:GOOGLE_CLOUD_PROJECT="florix-812d5"
+uvicorn app.main:app --reload
+```
+- Test POST (app will write to cloud Firestore):
+```bash
+curl -X POST "http://127.0.0.1:8000/doubts/" \
+  -H "Content-Type: application/json" \
+  -d '{"question_title":"Test: cloud POST","question_content":"This is a test to confirm cloud write","related_item_id":"cloud_manual","related_item_type":"test","is_urgent":false}'
+```
+- Verify in Console: https://console.firebase.google.com/u/0/project/florix-812d5/firestore/databases/-default-/data
+
+Quick tips
+- Use the emulator workflow while developing; switch to Cloud when ready to persist to production.
+- If you get PermissionDenied in cloud mode, ensure the service account in service-account.json has Firestore IAM roles.
+- Ask me to (a) run a POST now, (b) commit README.md, or (c) tailor firestore.rules to a custom admin claim.
