@@ -137,6 +137,8 @@ curl -X PUT http://localhost:8000/doubts/{doubt_id}/reply \
 - Added `scripts/cloud_write.py` to perform a direct cloud-write using the repo `service-account.json` for verification.
 - Implemented Firestore initialization improvements in `app/core/firebase.py` to prefer `service-account.json` when available and log initialization steps.
 - Created and tested both emulator and cloud workflows; confirmed cloud writes succeed using `scripts/cloud_write.py`.
+ - Implemented moderation helpers (`hide_doubt`, `unhide_doubt`, `set_status`) in `app/models/doubt.py` and wired them into the `moderate` route (`PUT /doubts/{doubt_id}/moderate`).
+ - Added test scripts: `scripts/mod_flow.py` (creates a doubt, hides it, unhides it) and `scripts/get_doc.py` (reads a document from cloud Firestore). The moderation flow was executed successfully during testing — sample doc id created: `4ITbNJSsxyMXl8zgDdap` (status restored after unhide).
 
 ## Files added/changed
 
@@ -229,6 +231,14 @@ Open: https://console.firebase.google.com/u/0/project/florix-812d5/firestore/dat
 
 ```powershell
 python scripts\cloud_write.py  # prints WROTE <doc-id> on success
+```
+
+- Moderation test helper (create -> hide -> unhide -> show):
+
+```powershell
+$env:PYTHONPATH="."; python scripts\mod_flow.py
+# or directly read a document by id:
+python scripts\get_doc.py <doc-id>
 ```
 
 - Export emulator data (if you need a snapshot):

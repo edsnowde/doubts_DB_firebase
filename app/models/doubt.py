@@ -194,6 +194,68 @@ class DoubtModel:
         logger.info(f"Doubt {doubt_id} marked as resolved by {admin_uid}")
         return True
 
+    def set_status(self, doubt_id: str, status: str) -> bool:
+        if status not in [s.value for s in DoubtStatus]:
+            logger.warning(f"Attempted to set invalid status '{status}' on {doubt_id}")
+            return False
+        doc_ref = self.collection.document(doubt_id)
+        doc = doc_ref.get()
+        if not doc.exists:
+            return False
+        updates = {"status": status, "updated_at": datetime.utcnow().isoformat() + "Z"}
+        doc_ref.update(updates)
+        logger.info(f"Status for doubt {doubt_id} set to {status}")
+        return True
+
+    def hide_doubt(self, doubt_id: str, admin_uid: str, reason: Optional[str] = None) -> bool:
+        doc_ref = self.collection.document(doubt_id)
+        doc = doc_ref.get()
+        if not doc.exists:
+            logger.warning(f"Attempted to hide non-existing doubt {doubt_id}")
+            return False
+        data = doc.to_dict()
+        prev_status = data.get("status", DoubtStatus.PENDING.value)
+        updates = {
+            "previous_status": prev_status,
+            "status": DoubtStatus.HIDDEN.value,
+            "is_hidden": True,
+            "hidden_by": admin_uid,
+            "hidden_reason": reason or "",
+            "hidden_at": datetime.utcnow().isoformat() + "Z",
+            "updated_at": datetime.utcnow().isoformat() + "Z",
+        }
+        doc_ref.update(updates)
+        logger.info(f"Doubt {doubt_id} hidden by {admin_uid}")
+        return True
+
+    def unhide_doubt(self, doubt_id: str, admin_uid: str) -> bool:
+        doc_ref = self.collection.document(doubt_id)
+        doc = doc_ref.get()
+        if not doc.exists:
+            logger.warning(f"Attempted to unhide non-existing doubt {doubt_id}")
+            return False
+        data = doc.to_dict()
+        prev_status = data.get("previous_status") or DoubtStatus.PENDING.value
+        updates = {
+            "status": prev_status,
+            "is_hidden": False,
+            "unhidden_by": admin_uid,
+            "unhidden_at": datetime.utcnow().isoformat() + "Z",
+            "updated_at": datetime.utcnow().isoformat() + "Z",
+        }
+        # remove previous_status and hidden_reason fields if present
+        try:
+            doc_ref.update(updates)
+            # Firestore doesn't support deleting keys via update easily here; set to None to indicate removal
+            doc_ref.update({"previous_status": gc_firestore.DELETE_FIELD})
+            doc_ref.update({"hidden_reason": gc_firestore.DELETE_FIELD})
+        except Exception:
+            # Fallback: attempt to set to empty values
+            doc_ref.update({"previous_status": None, "hidden_reason": None})
+
+        logger.info(f"Doubt {doubt_id} unhidden by {admin_uid}")
+        return True
+
     def close_doubt(self, doubt_id: str, admin_uid: str, close_reason: Optional[str] = None) -> bool:
         doc_ref = self.collection.document(doubt_id)
         doc = doc_ref.get()

@@ -98,23 +98,28 @@ async def moderate_doubt(
     action = moderation_data.get("action")
     model = DoubtModel()
     if action == "hide":
-        await asyncio.to_thread(model.assign_doubt, doubt_id, current_user.get("uid"), current_user.get("uid"))
-        await asyncio.to_thread(model.close_doubt, doubt_id, current_user.get("uid"), "hidden by admin")
+        reason = moderation_data.get("reason")
+        ok = await asyncio.to_thread(model.hide_doubt, doubt_id, current_user.get("uid"), reason)
+        if not ok:
+            raise HTTPException(status_code=404, detail="Doubt not found")
         return {"message": "Doubt hidden"}
 
     if action == "unhide":
-        # set status back to pending
-        await asyncio.to_thread(model.create_doubt) if False else None
-        return {"message": "Unhide action not implemented"}
+        ok = await asyncio.to_thread(model.unhide_doubt, doubt_id, current_user.get("uid"))
+        if not ok:
+            raise HTTPException(status_code=404, detail="Doubt not found")
+        return {"message": "Doubt unhidden"}
 
     if action == "set_status":
         status = moderation_data.get("status")
         if status not in [s.value for s in DoubtStatus]:
             raise HTTPException(status_code=400, detail="Invalid status")
-        await asyncio.to_thread(model.collection.document(doubt_id).update, {"status": status, "updated_at": __import__('datetime').datetime.utcnow().isoformat() + 'Z'})
+        ok = await asyncio.to_thread(model.set_status, doubt_id, status)
+        if not ok:
+            raise HTTPException(status_code=404, detail="Doubt not found or invalid status")
         return {"message": f"Status set to {status}"}
 
-    return {"message": "Doubt moderated successfully"}
+    raise HTTPException(status_code=400, detail="Unknown moderation action")
 
 
 @router.put("/{doubt_id}/assign")

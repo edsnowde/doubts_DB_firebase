@@ -1,0 +1,11 @@
+Invoke-RestMethod `
+  -Uri "http://127.0.0.1:8000/doubts/" `
+  -Method POST `
+  -ContentType "application/json" `
+  -Body '{
+    "question_title": "hello",
+    "question_content": "shit",
+    "related_item_id": "abcd,
+    "related_item_type": "housr",
+    "is_urgent": false
+  }'
